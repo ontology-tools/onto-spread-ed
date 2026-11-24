@@ -306,7 +306,7 @@ function calculateVisualDepth(graph: Graph) {
     // Memoization for depth calculation
     const depthCache = new Map<string, number>();
 
-    function getVisualDepth(node: Node): number {
+    function getVisualDepth(node: Node, seen: Set<string> = new Set()): number {
         if (depthCache.has(node.id)) {
             return depthCache.get(node.id)!;
         }
@@ -325,7 +325,8 @@ function calculateVisualDepth(graph: Graph) {
         if (!isFromCurrentSheet && succ.find(s => s.source !== 'dependencies')) {
             depth = 0;
         } else {
-            const maxParentDepth = pred.reduce((d, p) => Math.max(d, getVisualDepth(p)), -1);
+            seen.add(node.id); 
+            const maxParentDepth = pred.reduce((d, p) =>  Math.max(d, seen.has(p.id) ? -Infinity : getVisualDepth(p, seen)), -1);
 
             if (isFromCurrentSheet) {
                 depth = maxParentDepth + 1;
