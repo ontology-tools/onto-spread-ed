@@ -1,4 +1,5 @@
 import csv
+import os
 from typing import Callable, Tuple, List, Literal, cast
 
 from ose.utils.asyncio import check_cancelled
@@ -19,6 +20,11 @@ class ExternalImportsStage(BuildStage):
     def name(cls) -> str:
         return "EXTERNAL_IMPORTS"
 
+    @property
+    def use_existing_file(self) -> bool:
+        value = self.config.args.get("use_existing_file", False)
+        return value is True or (isinstance(value, str) and value.strip().lower() == "true")
+
     @with_result_context_method
     def _read_csv(self, ctx: ResultContext, file: str) -> list[dict[str, str]]:
         try:
@@ -32,6 +38,18 @@ class ExternalImportsStage(BuildStage):
         self, ctx: ResultContext, on_progress_update: Callable[[Progress], None] | None = None
     ) -> tuple[()]:
         file = self.project.external
+
+        if self.use_existing_file:
+            if not os.path.isfile(self._local_name(file.target.file)):
+                ctx.fail(
+                    type="external-owl-missing",
+                    file=file.target.file,
+                    msg=f"The external OWL file '{file.target.file}' does not exist in the repository",
+                )
+
+            # The file is used as is and therefore not published again
+            self.context.add_source_artifact(file, self.name())
+            return ()
 
         build_service = RobotOntologyBuildService()
 

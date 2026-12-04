@@ -209,6 +209,10 @@ build_configurations: # Stages of the builds, e.g. of a release
           - name: GITHUB_PUBLISH
 ```
 
+Stages may take optional `args`. For example, `EXTERNAL_IMPORTS` with `args: {use_existing_file: true}` does not rebuild
+the external imports but uses the `external` target checked in to the repository (e.g. if it is built automatically
+after each change).
+
 The project file can be edited in the settings of the admin area (Admin → Settings), which commit the changes to the repository. See the `Project` class of `ose-lib` (`packages/ose-lib/src/ose/project.py`) for details.
 
 

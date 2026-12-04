@@ -526,6 +526,29 @@ def test_external_imports_stage(build_dir, fake_builder):
     assert [(a.local_path, a.kind) for a in ctx.artifacts] == [("external.owl", "final")]
 
 
+@pytest.mark.parametrize("flag", [True, "true"])
+def test_external_imports_stage_uses_existing_file(build_dir, fake_builder, flag):
+    ctx = make_context(build_dir, project_data(), "EXTERNAL_IMPORTS", args={"use_existing_file": flag})
+
+    result = run_stage(ExternalImportsStage, ctx)
+
+    assert is_successful(result), result.log.errors
+    assert fake_builder.merges == []
+    assert [(a.local_path, a.kind) for a in ctx.artifacts] == [("external.owl", "source")]
+    assert ctx.final_artifacts() == []
+
+
+def test_external_imports_stage_existing_file_missing(build_dir, fake_builder):
+    (build_dir / "external.owl").unlink()
+    ctx = make_context(build_dir, project_data(), "EXTERNAL_IMPORTS", args={"use_existing_file": True})
+
+    result = run_stage(ExternalImportsStage, ctx)
+
+    assert is_err(result)
+    assert error_types(result) == ["external-owl-missing"]
+    assert fake_builder.merges == []
+
+
 def test_external_imports_stage_reports_incomplete_rename_rows(build_dir, fake_builder):
     write_xlsx(build_dir / "external.xlsx", [["Ontology ID", "IRI"], ["BFO", "http://purl.obolibrary.org/obo/bfo.owl"]])
     write_csv(build_dir / "rename.csv", [["ID", "NEW LABEL"], ["BFO:0000001"]])

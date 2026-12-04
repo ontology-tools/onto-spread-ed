@@ -14,6 +14,11 @@ const STEPS: {[key: string]: {title: string, running_text: string, finished_text
     running_text: "External ontologies are now downloaded and converted. This might take a few minutes.",
     finished_text: "External ontologies were successfully downloaded and converted."
   },
+  EXISTING_EXTERNAL_IMPORTS: {
+    title: "Loading external dependencies",
+    running_text: "The external ontologies checked in to the repository are loaded.",
+    finished_text: "The external ontologies checked in to the repository were loaded."
+  },
   EXCEL2OWL: {
     title: "Building OWL files",
     running_text: "OWL files are now build.",
@@ -51,9 +56,17 @@ function titleCase(str: string): string {
   );
 }
 
-const title = computed(() => STEPS[props.step.name]?.title ?? titleCase(props.step.name ?? "<MISSING>"))
-const running_text = computed(() => STEPS[props.step.name]?.running_text ?? `Working on ${title.value.toLowerCase()}...`)
-const finished_text = computed(() => STEPS[props.step.name]?.finished_text ?? `Worked on ${title.value.toLowerCase()}`)
+
+const useExistingFile = computed(() => {
+  const value = props.step.args?.use_existing_file
+  return value === true || (typeof value === "string" && value.trim().toLowerCase() === "true")
+})
+const stepTexts = computed(() =>
+  props.step.name === "EXTERNAL_IMPORTS" && useExistingFile.value ? STEPS["EXISTING_EXTERNAL_IMPORTS"] : STEPS[props.step.name])
+
+const title = computed(() => stepTexts.value?.title ?? titleCase(props.step.name ?? "<MISSING>"))
+const running_text = computed(() => stepTexts.value?.running_text ?? `Working on ${title.value.toLowerCase()}...`)
+const finished_text = computed(() => stepTexts.value?.finished_text ?? `Worked on ${title.value.toLowerCase()}`)
 
 const stepNumber = computed(() => releaseStages(props.release).findIndex(s => s.name === props.step.name))
 </script>
