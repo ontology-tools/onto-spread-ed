@@ -261,7 +261,12 @@ class ReleaseJob:
         async with self._runner.slots:
             self._write(state="running", progress=None)
             self._building = True
-            await run_build(context, self._on_progress, lambda c, _1, _2: self._save(c))
+            await run_build(
+                context,
+                self._on_progress,
+                on_stage_done=lambda c, _1, _2: self._save(c),
+                on_stage_start=lambda c, _: self._save(c, progress=None),
+            )
             self._save(context)
 
     def _recover(self, context: ReleaseContext, state: str) -> None:
@@ -317,12 +322,12 @@ class ReleaseJob:
         self._last_progress = now
         self._write(progress={"stage": context.current_stage, **progress.model_dump(mode="json")})
 
-    def _save(self, context: ReleaseContext) -> None:
+    def _save(self, context: ReleaseContext, **values: Any) -> None:
         state = context.state
         if state == "cancelled" and self._stop_reason in ("rerun", "shutdown"):
             # `run_build` reports the stop as cancellation, but only a user cancels a release
             state = "running"
-        self._write(context=context.model_dump(mode="json"), state=state)
+        self._write(context=context.model_dump(mode="json"), state=state, **values)
         self._last_progress = 0.0  # the first progress of the next stage is written right away
 
     def _write(self, *, state: str | None = None, **values: Any) -> None:

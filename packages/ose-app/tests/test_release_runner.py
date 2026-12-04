@@ -242,6 +242,23 @@ def test_runs_a_requested_release(engine, tmp_path, runner):
     assert result_kinds(r) == ["completed", "completed"]
 
 
+def test_records_the_running_stage_when_it_starts(engine, tmp_path, runner):
+    # BLOCK reports no progress, so only the stored context can tell that it runs
+    release_id = add_release(engine, tmp_path, "RECORD", "BLOCK", "RECORD")
+
+    async def scenario():
+        await wait_for(lambda: get(engine, release_id).context["current_stage"] == 1)  # type: ignore[index]
+        r = get(engine, release_id)
+        assert r.state == "running" and r.progress is None
+        assert result_kinds(r) == ["completed", None, None]
+        Blocking.release.set()
+        await wait_for(lambda: get(engine, release_id).end is not None)
+
+    run_runner(runner(engine), scenario)
+
+    assert get(engine, release_id).state == "completed"
+
+
 def test_completes_an_empty_build(engine, tmp_path, runner):
     release_id = add_release(engine, tmp_path)
 

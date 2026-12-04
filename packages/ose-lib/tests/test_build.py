@@ -268,7 +268,7 @@ class CustomContext(BuildContext):
 
 def test_build_pauses_and_continues(tmp_path, test_stages):
     project = project_with_stages({"name": "RECORD", "args": {"n": 1}}, {"name": "PAUSE"}, {"name": "RECORD", "args": {"n": 2}})
-    progress, done = [], []
+    progress, started, done = [], [], []
     ctx = CustomContext(
         project=project,
         build_configuration=project.build_configuration("default"),
@@ -280,9 +280,12 @@ def test_build_pauses_and_continues(tmp_path, test_stages):
         ctx,
         on_progress=lambda c, p: progress.append((c.current_stage, p.message)),
         on_stage_done=lambda c, _stage, _result: done.append((c.current_stage, c.state)),
+        on_stage_start=lambda c, stage: started.append((c.current_stage, stage.name(), c.stage_results[c.current_stage])),
     ))
 
     assert isinstance(ctx, CustomContext) and ctx.release_id == 7
+    # Each stage is reported before it runs, once the context points to it
+    assert started == [(0, "RECORD", None), (1, "PAUSE", None)]
     assert ctx.state == "paused" and ctx.is_active
     assert [c.args["n"] for c in RecordingStage.calls] == [1]
     assert progress == [(1, "Waiting")]

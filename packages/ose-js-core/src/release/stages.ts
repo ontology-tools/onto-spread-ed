@@ -6,8 +6,7 @@ export function releaseStages(release: Release<any> | null | undefined): BuildSt
 }
 
 /**
- * Index of the stage that runs or ran last. The stored context is only updated after each stage, so the progress
- * reveals which stage runs.
+ * Index of the stage that runs or ran last.
  */
 export function currentStage(release: Release<any> | null | undefined): number {
     const stage = release?.context?.current_stage ?? 0;

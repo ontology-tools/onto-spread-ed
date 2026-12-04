@@ -16,6 +16,7 @@ from ose.utils.logging import log_prefix
 STAGE_ENTRY_POINT_GROUP = "ose.build_stages"
 
 type ProgressCallback[C: BuildContext] = Callable[[C, Progress], None]
+type StageStartCallback[C: BuildContext] = Callable[[C, BuildStage], None]
 type StageDoneCallback[C: BuildContext] = Callable[
     [C, BuildStage, _BuildContextStageResult], None
 ]
@@ -41,6 +42,7 @@ async def run_build[C: BuildContext](
     context: C,
     on_progress: ProgressCallback[C] | None = None,
     on_stage_done: StageDoneCallback[C] | None = None,
+    on_stage_start: StageStartCallback[C] | None = None,
 ) -> C:
     """
     Runs the stages of the build from `context.next_stage()` on, until one fails or pauses, or all completed. Raises
@@ -80,6 +82,8 @@ async def run_build[C: BuildContext](
             logger.debug(
                 f"Starting build stage {i + 1}/{len(stage_configs)}: {stage.name()}"
             )
+            if on_stage_start is not None:
+                on_stage_start(context, stage)
 
             try:
                 result = await stage.run(on_progress_update=report_progress)
