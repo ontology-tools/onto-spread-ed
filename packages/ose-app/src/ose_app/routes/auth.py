@@ -25,14 +25,12 @@ def authorized(db: SQLAlchemy, github_service: GithubService):
         current_app.logger.warning("Authorization failed.")
         return redirect(url_for('authentication.logout'))
 
-    user = db.session.query(User).filter_by(github_access_token=access_token).first()
+    github_user = github_service.client(access_token).get_user()
+    user = db.session.query(User).filter_by(github_id=github_user.id).first()
     if user is None:
         user = User(access_token)
-    # Not necessary to get these details here
-    # but it helps humans to identify users easily.
 
     g.user = user
-    github_user = github_service.client(access_token).get_user()
     user.github_id = github_user.id
     user.github_login = github_user.login
     user.github_access_token = access_token

@@ -12,7 +12,7 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     github_access_token: Mapped[str] = mapped_column(String(255))
-    github_id: Mapped[int] = mapped_column()
+    github_id: Mapped[int] = mapped_column(unique=True)
     github_login: Mapped[str] = mapped_column(String(255))
 
     def __init__(self, github_access_token, **kw: Any):
