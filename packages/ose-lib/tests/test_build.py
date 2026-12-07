@@ -385,6 +385,16 @@ def test_validation_stage_valid_project(build_dir):
     assert all(v["valid"] for v in info.values())  # type: ignore[union-attr]
 
 
+def test_validation_stage_reports_progress_with_total(build_dir):
+    ctx = make_context(build_dir, stage="VALIDATION")
+    progress = []
+
+    asyncio.run(ValidationStage(ctx.build_configuration.stages[0], ctx).run(on_progress_update=progress.append))
+
+    items = [(p.current_item, p.total_items, p.item) for p in progress if p.current_item is not None]
+    assert items == [(0, 2, "upper"), (1, 2, "lower")]
+
+
 def test_validation_stage_reports_errors_per_file(build_dir):
     write_xlsx(build_dir / "lower.xlsx", [TERM_HEADER, ["EX:0000100", "wheel", "nonexistent", "A wheel.", "Published"]])
 

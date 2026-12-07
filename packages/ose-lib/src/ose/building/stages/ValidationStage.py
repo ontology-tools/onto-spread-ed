@@ -24,6 +24,7 @@ class ValidationStage(BuildStage):
 
         ts = graphlib.TopologicalSorter({name: f.needs for name, f in self.project.files.items()})
         sources = [(name, self.project.files[name]) for name in ts.static_order()]
+        progress.total_items = len(sources)
 
         external = ctx.unwrap(
             ExcelOntology.from_owl(self._local_name(self.project.external.target.file), self.project.prefixes)
