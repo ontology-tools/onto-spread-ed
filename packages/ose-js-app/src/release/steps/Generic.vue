@@ -69,6 +69,8 @@ const running_text = computed(() => stepTexts.value?.running_text ?? `Working on
 const finished_text = computed(() => stepTexts.value?.finished_text ?? `Worked on ${title.value.toLowerCase()}`)
 
 const stepNumber = computed(() => releaseStages(props.release).findIndex(s => s.name === props.step.name))
+// The release page describes skipped steps, they did not finish
+const skipped = computed(() => props.release.context?.stage_results[stepNumber.value]?.result === "skipped")
 </script>
 
 <template>
@@ -78,8 +80,9 @@ const stepNumber = computed(() => releaseStages(props.release).findIndex(s => s.
     :release="release" :details="data"></TechnicalError>
 
   <ProgressIndicator v-else :details="data" :release="release" :step-number="stepNumber">
+    <template v-if="skipped"></template>
     <p
-      v-if="release.state === 'completed' || currentStage(release) > stepNumber">
+      v-else-if="release.state === 'completed' || currentStage(release) > stepNumber">
 
       {{ finished_text }}
 
@@ -87,16 +90,8 @@ const stepNumber = computed(() => releaseStages(props.release).findIndex(s => s.
       <i class="fa fa-check-double"></i>
     </div>
     </p>
-    <p v-else-if="release.state === 'running' || release.state === 'starting'">
+    <p v-else-if="release.state === 'running' || release.state === 'starting' || currentStage(release) === stepNumber">
       {{ running_text }}
-    </p>
-    <p v-else>
-      {{ running_text }}
-
-
-      <div class="text-center w-100 text-danger" style="font-size: 100px">
-        <i class="fa fa-circle-xmark"></i>
-      </div>
     </p>
   </ProgressIndicator>
 </template>

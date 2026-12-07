@@ -5,6 +5,7 @@ import { BuildConfiguration, BuildStep, Diagnostic, Release, currentStage, relea
 import Setup from "./Setup.vue";
 import Generic from "./steps/Generic.vue";
 import StageDiagnostics from "./StageDiagnostics.vue";
+import StageStatus from "./StageStatus.vue";
 import { BToast, useToastController } from "bootstrap-vue-next";
 import RepositorySelector from "./RepositorySelector.vue";
 import { api } from "../api";
@@ -285,6 +286,9 @@ function warningsOfStep(step: number): number {
 }
 
 function stepIconClasses(step: number): string[] {
+  if (release.value?.context?.stage_results[step]?.result === "skipped") {
+    return ["fa-solid", "fa-ban", "text-secondary"]
+  }
   if (currentStage(release.value) >= step) {
     if (errorsOfStep(step) > 0) {
       return "fa fa-triangle-exclamation text-danger".split(" ")
@@ -307,6 +311,9 @@ function stepIconClasses(step: number): string[] {
       return "fa-regular fa-check-circle text-success".split(" ")
     }
   } else {
+    if (release.value?.state === "cancelled" && release.value?.context?.stage_results[step] === null) {
+      return ["fa-solid", "fa-ban", "text-secondary"]
+    }
     return "fa-regular fa-clock text-warning".split(" ")
   }
 }
@@ -406,14 +413,7 @@ async function doReleaseControl(type: string) {
             {{ error }}
           </div>
 
-          <div class="alert alert-danger" v-for="exception in details?.errors?.filter(e => e.type === 'exception')">
-            <h4>An error occurred: {{ exception.msg }}</h4>
-            <pre>{{ exception.traceback }}</pre>
-          </div>
-
-          <div class="alert alert-info" v-if="release.state === 'starting' && release.progress?.message">
-            <i class="fa fa-spinner fa-spin"></i> {{ release.progress.message }}
-          </div>
+          <StageStatus :release="release" :stage="shownStep"/>
 
           <component :is="stepComponent" v-bind="stepProps" @release-control="doReleaseControl"></component>
           <StageDiagnostics v-if="showDiagnostics" :details="details"/>
