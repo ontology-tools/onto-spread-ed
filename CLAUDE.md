@@ -6,9 +6,9 @@
 through spreadsheet interfaces. It enables domain experts to work with complex ontologies using familiar Excel-like views
 without requiring deep OWL syntax knowledge.
 
-The branch `feature/refactor-extract-library` is an ongoing refactoring: extract a reusable, Flask-free ontology library
-(`ose-lib`, imported as `ose`), turn Flask into a JSON API behind a Vue SPA, and run releases in a separate process. See
-[Refactoring status](#refactoring-status) for what is done and what is still open.
+Version 2.0.0 is the result of a refactoring, merged into `main` with #122 (`8c5cfa7`): a reusable, Flask-free ontology
+library (`ose-lib`, imported as `ose`), Flask as a JSON API behind a Vue SPA, and releases in a separate process. See
+[Project status](#project-status) for what is verified and what is still open.
 
 ## Repository Structure
 
@@ -50,7 +50,7 @@ make install-js / make install-python
 make build            # build-js + build-python
 make build-js         # npm run build (js-core -> shims -> js-app) + JS plugins
 make build-python     # uv build for every package and plugin (requires build-js)
-make build-prod       # clean build, keeps only publishable wheels in dist/
+make build-prod       # clean build, then removes the bcio/addicto/hbcp wheels from dist/ (local helper, not used by CI)
 
 # Development
 make dev              # vite on :5173, Flask on :5000 and the release runner; open http://localhost:5173
@@ -216,7 +216,9 @@ ose-js-core ──► ose-js-app
 `.github/workflows/CI.yaml` (Python 3.13, Node 20):
 - **Lint**: ruff, vue-tsc for js-core, js-app and the JS plugins (type errors fail the check). Tests are not run in CI.
 - **Build**: `make install-js install-python build-js build-python`, uploads wheels and sdists.
-- **Publish** on release: everything in `dist/` to PyPI (intended: ose-lib, ose-app, ose-cli and the hierarchical-spreadsheets / annotation-sheets plugins, see `make build-prod`) and all public npm workspaces (intended: `@ontospreaded/js-core`).
+- **Publish** on release: all Python packages and plugins in `dist/` to PyPI, and all non-private npm workspaces
+  (`@ontospreaded/js-core` and `@ontospreaded/js-app`; the JS plugins are private). This is intended: the plugins pin
+  the exact `ose-*` versions, so a plugin that is no longer published would be left on PyPI pinned to an old release.
 - **Deploy**: dev/prod environments.
 
 ## Code Style and Design Principles
@@ -250,9 +252,9 @@ ose-js-core ──► ose-js-app
 6. **Persisted releases** store their build context; changes to `BuildContext`/`ReleaseContext` or artifact schemas must
    stay compatible with releases already in the database.
 
-## Refactoring Status
+## Project Status
 
-Last verified **2026-11-03**. Keep this section current: when work is implemented and verified, update it with the
+Last verified **2026-12-15**. Keep this section current: when work is implemented and verified, update it with the
 check that proves it. Mark an item done only with evidence.
 
 ### Done (committed)
@@ -268,8 +270,18 @@ check that proves it. Mark an item done only with evidence.
 - flask_github replaced by PyGithub; central GitHub unauthorized handling. `users.github_id` is required (model and
   migration `abc5f3fb8860`, which deletes users without one).
 - Version 2.0.0 for all Python and JS packages.
+- `ose-lib` README and package description (2026-12-15, checked in the built wheel's `METADATA`).
+- `py-horned-owl` capped at `>=2,<3` in ose-lib: 3.0.0 (pulled in by `351f9f7`) changed the API (`get_classes()`
+  returns `Class` objects) and broke 15 tests. Adapting to 3.x is open, see Deferred follow-ups.
 - VALIDATION intentionally skips files whose sources are all OWL: in BCIO these are outputs of other project files that
   do not exist yet (or are stale) when VALIDATION runs before EXCEL2OWL.
+
+### Release check (2026-12-15, fresh clone with `npm ci` and `uv sync --locked`)
+
+ruff and vue-tsc (js-core, js-app, both JS plugins) pass; `pytest` 259 passed; a clean build of all Python packages
+and plugins succeeds; `npm publish --dry-run -w @ontospreaded/js-core` packs 2.0.0; the ose-lib, ose-app, ose-cli,
+hierarchical-spreadsheets and annotation-sheets wheels install into an empty Python 3.13 venv (`py-horned-owl` 2.0.0,
+all 10 stages discovered, `ose --help` works).
 
 ### Verification baseline (2026-11-03, local Python 3.14)
 
@@ -288,12 +300,14 @@ Failing (independent of the refactoring, see below): `make type-check`, `flask d
 
 ### Open work
 
-Baseline for "caused by the refactoring" is `origin/main` = `2cacce7` (2026-07-30), the last commit before the library
-extraction. Local `main` (`81a5027`) already contains the first refactoring commits.
+The refactoring is merged (#122, `8c5cfa7`); `2cacce7` (2026-07-30) is the last commit before it and the baseline for
+"caused by the refactoring".
 
-#### Caused by the refactoring (finish before merging)
+#### Before the 2.0.0 release (caused by the refactoring)
 
-- [ ] `packages/ose-lib/README.md` is empty and its `pyproject.toml` description is a placeholder.
+- [ ] PyPI: `ose-lib` is a new project (previously `ose-core`). Publishing uses trusted publishing, so `ose-lib` needs a
+  (pending) trusted publisher for workflow `CI.yaml`, environment `pypi`.
+
 - [ ] Deployment: the servers' `redeploy` script (outside this repo) must replace `ose-core` by `ose-lib`, use Python 3.13,
   run `db upgrade` (`9c1e4b2f7a30`, `d41f6e2a8c55`, `abc5f3fb8860`), rename the BCIO/AddictO API settings to
   `OSE_PLUGINS__*`, and run exactly one release runner sharing `/tmp` with the web workers.
@@ -306,8 +320,6 @@ extraction. Local `main` (`81a5027`) already contains the first refactoring comm
 
 - [ ] BCIO scripts, identical at `2cacce7`: `import_missing_externals` has its update commented out and hardcodes
   `addicto_external.owl`; `cleanup_bcio_vocab` writes `ids.json` / `to_be_deleted.xlsx` into the working directory.
-- [ ] CI publishes everything in `dist/` and `npm publish --workspaces` includes `@ontospreaded/js-app`, as at `2cacce7`.
-  `make build-prod` (keeps ose-app/cli/lib and the hierarchical-spreadsheets / annotation-sheets plugins) is not used by CI.
 - [ ] Root README: `pip install -r requirements.txt` and `flask run db upgrade` are wrong, as at `2cacce7`.
 - [ ] `URL_PREFIX` only affects generated URLs; routes are registered at the root, so the reverse proxy must strip the
   prefix. Unchanged since `2cacce7`, but undocumented.
@@ -323,4 +335,5 @@ extraction. Local `main` (`81a5027`) already contains the first refactoring comm
 #### Deferred follow-ups
 
 - [ ] `HornedOntologyBuildService.merge_imports` / `collapse_imports` raise `NotImplementedError` (fix later).
+- [ ] Support `py-horned-owl` 3.x (currently capped at `<3`).
 - [ ] Conditions in the ose-lib build configuration so `CLEANUP` can also run after cancel/error.
