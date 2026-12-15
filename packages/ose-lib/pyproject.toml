@@ -5,13 +5,13 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ose-lib"
 version = "2.0.0"
-description = "Add your description here"
+description = "Core library for OntoSpreadEd - Ontology spreadsheet editor"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "openpyxl",
     "networkx>=3.6.1",
-    "py-horned-owl>=2",
+    "py-horned-owl>=2,<3",
     "pydantic>=2.13.5",
     "typing-extensions",
 ]
