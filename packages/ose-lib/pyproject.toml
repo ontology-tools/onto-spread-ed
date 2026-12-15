@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ose-lib"
 version = "2.0.0"
-description = "Add your description here"
+description = "Core library for OntoSpreadEd - Ontology spreadsheet editor"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
