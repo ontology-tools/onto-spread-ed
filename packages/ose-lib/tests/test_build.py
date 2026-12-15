@@ -448,7 +448,7 @@ def test_conversion_stage_builds_files_in_dependency_order(build_dir, fake_build
 
 
 def test_conversion_stage_fails_on_invalid_spreadsheet(build_dir, fake_builder):
-    write_xlsx(build_dir / "upper.xlsx", [TERM_HEADER, ["EX:0000001", "thing", "[EX:2]", "A thing.", "Published"]])
+    write_xlsx(build_dir / "upper.xlsx", [TERM_HEADER, ["EX:0000001", "thing", "parent [EX:]", "A thing.", "Published"]])
 
     result = run_stage(ConversionStage, make_context(build_dir, stage="EXCEL2OWL"))
 

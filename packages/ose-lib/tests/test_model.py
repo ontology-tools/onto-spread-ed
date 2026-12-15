@@ -183,7 +183,34 @@ def test_parent_mapping():
     assert m.valid("thing [EX:0000001]")
     assert m.get_value(" thing [EX:0000001] ") == UnresolvedTermIdentifier("EX:0000001", "thing")
     assert m.get_value("thing") == UnresolvedTermIdentifier(None, "thing")
-    assert not m.valid("[EX:1]")
+    assert m.get_value("[EX:1]") == UnresolvedTermIdentifier("EX:1", None)
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        ("thing [EX:abc_1]", UnresolvedTermIdentifier("EX:abc_1", "thing")),
+        ("thing [OBI:0000_1.2]", UnresolvedTermIdentifier("OBI:0000_1.2", "thing")),
+        ("thing [ex-1.v2:a-b]", UnresolvedTermIdentifier("ex-1.v2:a-b", "thing")),
+        ("thing[ EX:1 ]", UnresolvedTermIdentifier("EX:1", "thing")),
+        ("a (x) [EX:1]", UnresolvedTermIdentifier("EX:1", "a (x)")),
+        ("thing (EX:2)", UnresolvedTermIdentifier(None, "thing (EX:2)")),
+        ("größe [EX:ä1]", UnresolvedTermIdentifier("EX:ä1", "größe")),
+    ],
+)
+def test_parent_mapping_ids(value, expected):
+    m = ParentMapping(columns=["Parent"])
+    assert m.valid(value)
+    assert m.get_value(value) == expected
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["", "   ", "thing [EX:]", "thing [:1]", "thing [1X:1]", "thing [EX:a b]", "thing [EX:a.]",
+     "thing [no colon]", "thing [EX:1] [X:2]", "thing [EX:1]]"],
+)
+def test_parent_mapping_rejects(value):
+    assert not ParentMapping(columns=["Parent"]).valid(value)
 
 
 def test_term_mapping_with_separator_and_requirements():
@@ -198,6 +225,8 @@ def test_term_mapping_with_separator_and_requirements():
     )
     assert strict.valid("a [EX:1]; b [EX:2]")
     assert not strict.valid("a [EX:1]; b")
+    assert not strict.valid("a [EX:1]; [EX:2]")
+    assert not m.valid("a [EX:1]; b [EX:x y]")
 
 
 def test_choice_mapping():

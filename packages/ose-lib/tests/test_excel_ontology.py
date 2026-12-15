@@ -49,6 +49,15 @@ def test_add_terms_from_list_parses_and_resolves_terms():
     assert o.iri() == IRI
 
 
+def test_parent_given_only_by_id_gets_its_label():
+    o = ontology(ROWS + [["EX:a-4", "piece", "[EX:0000003]", "A piece.", "Published"]])
+    assert is_successful(o.resolve())
+
+    piece = o.term_by_id("EX:a-4")
+    assert piece is not None
+    assert [(p.id, p.label) for p in piece.sub_class_of] == [("EX:0000003", "part")]
+
+
 def test_unknown_column_warns():
     o = ExcelOntology(IRI)
     result = o.add_terms_from_list([["EX:1", "thing", "x"]], ["ID", "Label", "Mystery"])
@@ -65,7 +74,7 @@ def test_ignored_column_does_not_warn():
 
 def test_invalid_value_is_an_error():
     o = ExcelOntology(IRI)
-    result = o.add_terms_from_list([["EX:1", "thing", "[EX:2]"]], ["ID", "Label", "Parent"], origin="t.xlsx")
+    result = o.add_terms_from_list([["EX:1", "thing", "parent [EX:]"]], ["ID", "Label", "Parent"], origin="t.xlsx")
 
     assert is_err(result)
     assert types(result.log.errors) == ["invalid-value"]

@@ -8,6 +8,31 @@ from pydantic import BaseModel, BeforeValidator, Field, PlainSerializer, Private
 from ose.schema.Relation import OWLPropertyType, UnresolvedRelation
 from ose.schema.TermIdentifier import TermIdentifier, UnresolvedTermIdentifier
 
+TERM_IDENTIFIER_PATTERN = re.compile(
+    r"""
+    ^(?=\S)                              # not empty: a label, an ID or both
+    (?P<label>[^\[\]]*?)                 # optional label, without brackets
+    \s*
+    (?:\[\s*(?P<id>
+        [^\W\d_][\w.-]*                  # prefix: starts with a letter
+        :
+        [\w:%](?:[\w.:%-]*[\w:%-])?      # local part: no spaces/brackets, not ending in '.'
+    )\s*\])?
+    $
+    """,
+    re.VERBOSE,
+)
+"""A term reference in a cell: `label [PREFIX:ID]`, `label` or `[PREFIX:ID]`"""
+
+
+def parse_term_identifier(value: str) -> Optional[UnresolvedTermIdentifier]:
+    """Parses a term reference (see `TERM_IDENTIFIER_PATTERN`), or returns `None` if the value does not match"""
+    m = TERM_IDENTIFIER_PATTERN.match(value.strip())
+    if m is None:
+        return None
+
+    return UnresolvedTermIdentifier(id=m["id"], label=m["label"].strip() or None)
+
 
 class ColumnMappingKind(enum.Enum):
     EXCLUDED_IMPORT_ID = 20
@@ -136,25 +161,18 @@ class ParentMapping(ColumnMapping):
     type: Literal["parent"] = "parent"
     kind: Kind = ColumnMappingKind.SUB_CLASS_OF
 
-    _pattern: ClassVar[re.Pattern[str]] = re.compile(r"^([^\[]+)(?:\[(\w+:\d+)\]|\((\w+:\d+)\))?$")
-
     def get_value(self, value: str) -> UnresolvedTermIdentifier:
-        match = self._pattern.match(value.strip())
+        identifier = parse_term_identifier(value)
 
-        if match is None:
+        if identifier is None:
             raise ValueError(
-                f"Value '{value}' does not match the expected prefix pattern. `valid` must be checked first."
+                f"Value '{value}' does not match the expected term pattern. `valid` must be checked first."
             )
 
-        id = match.group(2)
-        label = match.group(1)
-        return UnresolvedTermIdentifier(
-            id=id.strip() if id is not None else None,
-            label=label.strip() if label is not None else None,
-        )
+        return identifier
 
     def valid(self, value: str) -> bool:
-        return self._pattern.match(value.strip()) is not None
+        return parse_term_identifier(value) is not None
 
 
 class ManchesterSyntaxMapping(ColumnMapping):
@@ -175,29 +193,20 @@ class TermMapping(ColumnMapping):
     require_label: bool = False
     separator: Optional[str] = None
 
-    _term_pattern: ClassVar[re.Pattern[str]] = re.compile(r"^([^\[]*)\s*(?:\[(.*)\])?$")
-
     def get_value(self, value: str) -> List[UnresolvedTermIdentifier]:
         idents = []
         for val in [value.strip()] if self.separator is None else value.strip().split(self.separator):
             if val.strip() == "":
                 continue
 
-            m = self._term_pattern.match(val.strip())
+            identifier = parse_term_identifier(val)
 
-            if m is None:
+            if identifier is None:
                 raise ValueError(
-                    f"Value '{val}' does not match the expected prefix pattern. `valid` must be checked first."
+                    f"Value '{val}' does not match the expected term pattern. `valid` must be checked first."
                 )
 
-            label = m.group(1)
-            id = m.group(2)
-            idents.append(
-                UnresolvedTermIdentifier(
-                    id=None if id is None else id.strip(),
-                    label=None if label is None else label.strip(),
-                )
-            )
+            idents.append(identifier)
 
         return idents
 
@@ -210,8 +219,12 @@ class TermMapping(ColumnMapping):
         values = [v.strip() for v in values if v.strip() != ""]
 
         for v in values:
-            m = self._term_pattern.match(v.strip())
-            if m is None or m.group(1) is None and self.require_label or m.group(2) is None and self.require_id:
+            identifier = parse_term_identifier(v)
+            if (
+                identifier is None
+                or identifier.label is None and self.require_label
+                or identifier.id is None and self.require_id
+            ):
                 return False
 
         return True
