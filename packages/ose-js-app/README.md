@@ -57,7 +57,7 @@ src/
 ├── config.ts     # prefix, read from window.OSE_CONFIG
 ├── state.ts      # `layout` state for breadcrumb and branch picker
 ├── pages/        # Home, Repo (folder browser + search), LoggedOut, NotFound
-├── editor/  visualise/  admin/  release/  settings/  common/
+├── editor/  visualise/  admin/  release/  settings/  imports/  common/
 ```
 
 `index.html` contains the `<!--ose-head-->` marker. `ose_app/routes/spa.py` replaces it with `window.OSE_CONFIG = {prefix}` and the
@@ -81,7 +81,8 @@ Defined in `src/router.ts`. Home and Repo are imported statically; the other pag
 | `/admin/settings/:repo/:tab?` | `settings/ProjectSettings.vue` (tabs in `settings/project/`) |
 | `/loggedout` | `pages/LoggedOut.vue` |
 | `/direct?repo=&sheet=&go_to_row=&branch=` | Redirects to `/edit` (links of the former server-rendered app) |
-| `/edit_external/:repo/:path(.*)*` | Redirects to `/repo` (former server-rendered page) |
+| `/imports/:repo` | `imports/Imports.vue`, imported ontologies and terms (`?ontology=` selects one), renamed terms, new parents |
+| `/edit_external/:repo/:path(.*)*` | Redirects to `/imports/:repo` (former server-rendered page) |
 | anything else | `pages/NotFound.vue` |
 
 `?branch=` selects the branch on `/repo` and `/edit`; the editor also takes `?filter=` (JSON, e.g. `{"Label": "..."}`).

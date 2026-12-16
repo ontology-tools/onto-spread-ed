@@ -3,6 +3,7 @@ import os
 from pydantic import BaseModel, model_validator
 from typing import Any, Literal, Optional
 
+from ose.ontology.import_sheet import TermTableKind
 from .schema.Schema import BUILTIN_SCHEMAS, Schema, resolve_schema
 
 
@@ -48,6 +49,14 @@ class ProjectFile(BaseModel):
     needs: list[str] = []
     renameTermFile: Optional[str] = None
     addParentsFile: Optional[str] = None
+
+    @property
+    def import_sheets(self) -> list[str]:
+        return [s.file for s in self.sources if s.type != "owl"]
+
+    @property
+    def term_tables(self) -> dict[TermTableKind, Optional[str]]:
+        return {"renamings": self.renameTermFile, "new_parents": self.addParentsFile}
 
 
 class Project(BaseModel):

@@ -101,10 +101,10 @@ def merge_branch(github: Github, repo: str, head: str, base: str, commit_message
 
 
 def save_file(github: Github, repo: str, path: str, content: bytes, message: str, branch: str,
-              sha: Optional[str] = None) -> None:
+              sha: Optional[str] = None) -> str:
     """
-    Creates or overwrites the file. With `sha`, GitHub refuses the change (409) if the file changed after it had that
-    sha.
+    Creates or overwrites the file and returns its new sha. With `sha`, GitHub refuses the change (409) if the file
+    changed after it had that sha.
     """
     repository = github.get_repo(repo)
 
@@ -118,9 +118,10 @@ def save_file(github: Github, repo: str, path: str, content: bytes, message: str
             pass
 
     if sha is None:
-        repository.create_file(path, message, content, branch=branch)
+        result = repository.create_file(path, message, content, branch=branch)
     else:
-        repository.update_file(path, message, content, sha, branch=branch)
+        result = repository.update_file(path, message, content, sha, branch=branch)
+    return result["content"].sha
 
 
 def create_pr(github: Github, repo: str, title: str, body: str, source: str, target: str) -> int:

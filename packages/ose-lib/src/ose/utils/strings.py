@@ -6,6 +6,10 @@ def str_empty(value: typing.Optional[str]) -> bool:
     return value is None or not any(value.strip())
 
 
+def str_stripped(value: typing.Any) -> str:
+    return "" if value is None else str(value).strip()
+
+
 def str_space_eq(a: typing.Optional[str], b: typing.Optional[str], none_as_empty=True) -> bool:
     """
     Checks if two strings are equivalent ignoring differences in spaces (leading, trailing, and difference in

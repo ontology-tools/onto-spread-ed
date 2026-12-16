@@ -14,7 +14,7 @@ def _handle_http_exception(e: HTTPException):
     if not _is_api_request():
         return e
     status = e.code or 500
-    error = "Internal server error" if status >= 500 else (e.description or e.name)
+    error = "Internal server error" if status == 500 else (e.description or e.name)
     response = jsonify({"success": False, "error": error})
     response.status_code = status
     allow = e.get_response().headers.get("Allow")

@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 from pydantic import BaseModel, BeforeValidator, Field, PlainSerializer, PrivateAttr, model_validator
 
 from ose.schema.Relation import OWLPropertyType, UnresolvedRelation
-from ose.schema.TermIdentifier import TermIdentifier, UnresolvedTermIdentifier
+from ose.schema.TermIdentifier import TermIdentifier, TermIdentifierBase, UnresolvedTermIdentifier
 
 TERM_IDENTIFIER_PATTERN = re.compile(
     r"""
@@ -113,6 +113,10 @@ class ColumnMapping(BaseModel):
     def get_value(self, value: str) -> Any:
         return value.strip()
 
+    def format_value(self, value: Any) -> str:
+        """The inverse of `get_value`"""
+        return str(value).strip()
+
     def valid(self, value: str) -> bool:
         return True
 
@@ -152,6 +156,9 @@ class PrefixColumnMapping(ColumnMapping):
             res.append((m.group(1).strip(), m.group(2).strip()))
 
         return res
+
+    def format_value(self, value: List[Tuple[str, str]]) -> str:
+        return (self.separator or "").join(f'"{prefix}: {iri}"' for prefix, iri in value)
 
     def valid(self, value: str) -> bool:
         return all(self._pattern.match(v) is not None for v in self._values(value))
@@ -209,6 +216,9 @@ class TermMapping(ColumnMapping):
             idents.append(identifier)
 
         return idents
+
+    def format_value(self, value: List[TermIdentifierBase]) -> str:
+        return f"{self.separator} ".join(f"{t.label} [{t.id}]" for t in value)
 
     def valid(self, value: str) -> bool:
         if self.separator is None:

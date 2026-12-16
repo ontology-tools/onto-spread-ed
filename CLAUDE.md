@@ -334,6 +334,9 @@ The refactoring is merged (#122, `8c5cfa7`); `2cacce7` (2026-07-30) is the last 
 
 #### Deferred follow-ups
 
+- [ ] Consistent conflict checks for all edits: `edit.py` (spreadsheet cells) has none, settings check `If-Match`
+  against a revision hash, import sheets/term tables check `If-Match` against the git blob sha. Creating a file that
+  appeared meanwhile is not detected anywhere (`save_file` without `sha` overwrites).
 - [ ] `HornedOntologyBuildService.merge_imports` / `collapse_imports` raise `NotImplementedError` (fix later).
 - [ ] Support `py-horned-owl` 3.x (currently capped at `<3`).
 - [ ] Conditions in the ose-lib build configuration so `CLEANUP` can also run after cancel/error.
