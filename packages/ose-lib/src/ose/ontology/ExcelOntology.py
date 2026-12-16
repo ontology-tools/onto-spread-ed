@@ -1,5 +1,4 @@
 from collections import defaultdict
-import csv
 import dataclasses
 import itertools
 import logging
@@ -44,7 +43,7 @@ from ose.schema import (
     UnresolvedRelation,
     OWLPropertyType,
 )
-from ose.ontology.import_sheet import OntologyImport, read_import_sheet
+from ose.ontology.import_sheet import ID, NEW_LABEL, NEW_PARENT, OntologyImport, read_import_sheet, read_term_table
 from ose.result import ResultContext, with_result_context_method, is_successful
 from ose import constants
 from ose.utils import str_empty, lower, str_space_eq
@@ -545,58 +544,45 @@ class ExcelOntology:
         return ()
 
     def apply_new_parents(self, file: str) -> None:
-        with open(file, "r") as f:
-            rows = csv.reader(f)
-            next(rows, None)
+        with open(file, "rb") as f:
+            table = read_term_table(f.read())
 
-            for row in rows:
-                # Skip potential ROBOT header
-                if not row or row[0] == "ID" or len(row) < 2 or str_empty(row[0]) or str_empty(row[1]):
-                    continue
-
-                id = row[0]
-                new_parent = row[1]
-
-                term = self._term_by_id(id)
-
-                if term is not None:
-                    term.sub_class_of.append(termid(id=new_parent))
+        for row in table.rows:
+            term = self._term_by_id(row.get(ID, ""))
+            if term is not None and row.get(NEW_PARENT):
+                term.sub_class_of.append(termid(id=row[NEW_PARENT]))
 
     def apply_renamings(
         self, file: str, scope: Literal["self", "import", "all"] = "all"
     ) -> None:
-        with open(file, "r") as f:
-            rows = csv.reader(f)
-            next(rows, None)
+        with open(file, "rb") as f:
+            table = read_term_table(f.read())
 
-            for row in rows:
-                # Skip potential ROBOT header
-                if not row or row[0] == "ID" or len(row) < 2 or str_empty(row[0]) or str_empty(row[1]):
-                    continue
+        for row in table.rows:
+            id, label = row.get(ID, ""), row.get(NEW_LABEL, "")
+            if not id or not label:
+                continue
 
-                id = row[0]
-                label = row[1]
+            term: TermIdentifier | UnresolvedTerm | None
+            if scope in ("self", "all"):
+                term = self._term_by_id(id)
 
-                term: TermIdentifier | UnresolvedTerm | None
-                if scope in ("self", "all"):
-                    term = self._term_by_id(id)
+                if term is not None:
+                    term.label = label
 
-                    if term is not None:
-                        term.label = label
+            if scope in ("import", "all"):
+                term = next(
+                    (
+                        t
+                        for i in self._imports
+                        for t in i.imported_terms
+                        if t.id == id
+                    ),
+                    None,
+                )
 
-                if scope in ("import", "all"):
-                    term = next(
-                        (
-                            t
-                            for i in self._imports
-                            for t in i.imported_terms
-                            if t.id == id
-                        ),
-                        None,
-                    )
-
-                    if term is not None:
-                        term.label = label
+                if term is not None:
+                    term.label = label
 
     @with_result_context_method
     def _open_excel(

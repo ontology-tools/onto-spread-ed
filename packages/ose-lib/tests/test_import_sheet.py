@@ -7,6 +7,7 @@ from ose.ontology import ExcelOntology
 from ose.ontology.import_sheet import (ImportRow, TermTable, diff_rows, new_import_sheet, read_import_sheet,
                                        read_term_table, validate_imports, validate_term_table, write_import_sheet,
                                        write_term_table)
+from ose.result import is_successful
 from ose.schema import DEFAULT_IMPORT_SCHEMA, ColumnMappingKind, TermIdentifier as Term
 
 
@@ -138,3 +139,14 @@ def test_term_table_round_trip_keeps_template_row_and_line_endings():
     messages = [i.msg for i in validate_term_table("renamings", invalid)]
     assert messages == ["The column NEW LABEL is missing", "ID is missing", "Unknown type 'individual'"]
 
+
+def test_renamings_are_read_by_column_name(tmp_path):
+    imports = workbook(["Ontology ID", "IRI", "IDs"], ["OBI", "http://example.org/obi.owl", "organization [OBI:1]"])
+    renamings = tmp_path / "renamings.csv"
+    renamings.write_text("ID,TYPE,NEW LABEL\nID,TYPE,LABEL\nOBI:1,class,organisation\n")
+    ontology = ExcelOntology("http://example.org/external.owl")
+    assert is_successful(ontology.add_imported_terms("imports.xlsx", imports))
+
+    ontology.apply_renamings(str(renamings), scope="import")
+
+    assert [t.label for t in ontology.imported_terms()] == ["organisation"]
