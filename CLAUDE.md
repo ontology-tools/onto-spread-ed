@@ -322,5 +322,8 @@ extraction. Local `main` (`81a5027`) already contains the first refactoring comm
 
 #### Deferred follow-ups
 
+- [ ] Consistent conflict checks for all edits: `edit.py` (spreadsheet cells) has none, settings check `If-Match`
+  against a revision hash, import sheets/term tables check `If-Match` against the git blob sha. Creating a file that
+  appeared meanwhile is not detected anywhere (`save_file` without `sha` overwrites).
 - [ ] `HornedOntologyBuildService.merge_imports` / `collapse_imports` raise `NotImplementedError` (fix later).
 - [ ] Conditions in the ose-lib build configuration so `CLEANUP` can also run after cancel/error.
