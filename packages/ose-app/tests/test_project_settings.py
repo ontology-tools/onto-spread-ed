@@ -41,6 +41,7 @@ class GitHub:
         assert sha == str(len(self.commits))
         self.commits.append({"message": message, "content": base64.b64encode(content).decode(), "sha": sha})
         self.document = yaml.safe_load(content)
+        return {"content": SimpleNamespace(sha=str(len(self.commits)))}
 
 
 @pytest.fixture
