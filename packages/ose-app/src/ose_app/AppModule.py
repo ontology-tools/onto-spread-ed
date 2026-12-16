@@ -12,8 +12,10 @@ from .SpreadsheetSearcher import SpreadsheetSearcher
 from .services.ConfigurationService import ConfigurationService
 from .services.FileCache import FileCache
 from .services.GithubService import GithubService
+from .services.OlsLookupService import OlsLookupService
 from .services.PluginService import PluginService
 from .services.RepositoryConfigurationService import RepositoryConfigurationService
+from .services.TermLookupService import TermLookupService
 
 
 class AppModule(Module):
@@ -54,6 +56,11 @@ class AppModule(Module):
     @singleton
     def permission_manager(self, app: Flask) -> PermissionManager:
         return PermissionManager(app.config)
+
+    @provider
+    @singleton
+    def term_lookup(self, app: Flask) -> TermLookupService:
+        return OlsLookupService(app.config["OLS_URL"], app.config["OLS_TIMEOUT"])
 
     @provider
     @singleton

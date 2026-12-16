@@ -35,6 +35,10 @@ REPOSITORIES_REPOSITORY_CONFIG_REQUEST_HEADERS = {
 
 ENABLE_PLUGINS = True
 
+OLS_URL = "https://www.ebi.ac.uk/ols4"
+"""Ontology Lookup Service used to search external terms and ontologies"""
+OLS_TIMEOUT = 15.0
+
 RELEASE_MAX_PARALLEL = 2
 """Releases the release runner (`flask release-runner`) runs at once, of different repositories"""
 
