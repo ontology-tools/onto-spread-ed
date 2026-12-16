@@ -23,7 +23,8 @@ A Python-based web platform for collaborative editing of OWL ontologies through 
 ### Ontology Management
 
 - **Multi-Repository Support**: Manage multiple ontology repositories simultaneously
-- **External Ontology Import**: Import terms from external ontologies and vocabularies
+- **External Ontology Import**: Import terms from external ontologies and vocabularies, managed on the "Ontology
+  imports" page of a repository with term search in the Ontology Lookup Service
 - **Hierarchical Views**: Navigate complex ontology structures with expandable hierarchies
 - **Relationship Management**: Define and edit object properties, data properties, and annotations
 - **Curation Workflow**: Built-in support for ontology curation workflows with status tracking
@@ -104,6 +105,7 @@ Edit  `config.yaml` file in the project root. You can control the following para
 | `OSE_GITHUB_CLIENT_SECRET` | Client secret of the GitHub OAuth app | | |
 | `OSE_INDEX_PATH` | Path to store the search index at | `ose_index` | |
 | `OSE_URL_PREFIX` | URL prefix the app is served under, e.g. `/onto-ed` (a trailing slash is removed) | empty (served at the root) | |
+| `OSE_OLS_URL` | Ontology Lookup Service used to search external terms and ontologies | `https://www.ebi.ac.uk/ols4` | |
 | `ROBOT` | Path to [`robot`](https://robot.obolibrary.org) | looks for robot in `$PATH` | |
 | `OSE_ROBOT_CACHE_DIR` | Directory for downloaded and extracted ontologies | `$XDG_CACHE_HOME/ontospreaded` or `~/.cache/ontospreaded` | |
 | `OSE_ROBOT_CACHE_MAX_AGE` | Download cache lifetime in seconds; refreshed content invalidates extracted ontologies | `86400` | `0` refreshes every build |
@@ -212,6 +214,12 @@ build_configurations: # Stages of the builds, e.g. of a release
 Stages may take optional `args`. For example, `EXTERNAL_IMPORTS` with `args: {use_existing_file: true}` does not rebuild
 the external imports but uses the `external` target checked in to the repository (e.g. if it is built automatically
 after each change).
+
+The imports of the external ontology are edited on the *Ontology imports* page of a repository (`/imports/<repo>`,
+linked from the repository page). It edits the non-OWL `sources` of `external` (one row per imported ontology with the
+columns `Ontology ID`, `IRI`/`PURL`, `VERSION`, `ROOT_ID`, `IDs`, `Exclude`, `Intermediates` and `Prefix`) as well as the
+`renameTermFile` and `addParentsFile` CSV tables, and commits each changed file. Changing the imported terms needs the
+`edit` permission; adding, removing or reconfiguring an imported ontology needs `add-external-ontology`.
 
 The project file can be edited in the settings of the admin area (Admin → Settings), which commit the changes to the repository. See the `Project` class of `ose-lib` (`packages/ose-lib/src/ose/project.py`) for details.
 

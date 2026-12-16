@@ -26,7 +26,11 @@ export const router = createRouter({
                 return {name: "edit", params: {repo, path: sheet.split("/")}, query};
             },
         },
-        {path: "/edit_external/:repo/:path(.*)*", redirect: to => ({name: "repo", params: to.params})},
+        {
+            path: "/imports/:repo", name: "imports", component: () => import("./imports/Imports.vue"),
+            meta: {fillHeight: true},
+        },
+        {path: "/edit_external/:repo/:path(.*)*", redirect: to => ({name: "imports", params: {repo: to.params.repo}})},
         {path: "/visualise", component: () => import("./visualise/Visualise.vue"), meta: {bare: true}},
         {path: "/admin", redirect: "/admin/dashboard"},
         {path: "/admin/dashboard", component: () => import("./admin/Dashboard.vue")},

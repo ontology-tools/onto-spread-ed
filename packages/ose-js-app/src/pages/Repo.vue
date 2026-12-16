@@ -186,7 +186,12 @@ async function search(type: "search" | "initials") {
 <template>
   <div v-if="error" class="alert alert-danger">{{ error }}</div>
   <div v-else class="repo-page">
-    <h2 class="mt-3">{{ repo }}</h2>
+    <div class="d-flex align-items-center gap-2 mt-3 mb-2">
+      <h2 class="mb-0 me-auto">{{ repo }}</h2>
+      <RouterLink :to="{name: 'imports', params: {repo}, query: branchQuery}" class="btn btn-sm btn-outline-secondary">
+        <i class="fa fa-file-import"></i> Ontology imports
+      </RouterLink>
+    </div>
 
     <label class="font-weight-bold form-label" for="inputText">Search across all spreadsheets:</label>
     <form class="d-flex" @submit.prevent="search('search')">
