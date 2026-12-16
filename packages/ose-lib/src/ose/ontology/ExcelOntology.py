@@ -31,8 +31,6 @@ from ose.schema import (
     LabelMapping,
     RelationColumnMapping,
     ParentMapping,
-    TermMapping,
-    PrefixColumnMapping,
     Schema,
     DEFAULT_SCHEMA,
     DEFAULT_IMPORT_SCHEMA,
@@ -46,11 +44,11 @@ from ose.schema import (
     UnresolvedRelation,
     OWLPropertyType,
 )
+from ose.ontology.import_sheet import OntologyImport, read_import_sheet
 from ose.result import ResultContext, with_result_context_method, is_successful
 from ose import constants
 from ose.utils import str_empty, lower, str_space_eq
 
-from pydantic import BaseModel
 
 # Same as js/common/model.ts
 DIAGNOSTIC_KIND = Literal[
@@ -91,17 +89,6 @@ def get_id(ontology: ho.PyIndexedOntology, iri: str):
         id = iri.split("/")[-1].replace("_", ":")
 
     return id
-
-
-class OntologyImport(BaseModel):
-    id: str
-    iri: str | None
-    root_id: TermIdentifier | None = None
-    intermediates: Literal["all", "minimal"] | None = None
-    version_iri: Optional[str] = None
-    imported_terms: List[TermIdentifier] = []
-    prefixes: List[Tuple[str, str]] = []
-    excluding: List[TermIdentifier] = []
 
 
 class ExcelOntology:
@@ -301,73 +288,6 @@ class ExcelOntology:
         ctx.fail()
 
     @with_result_context_method
-    def _parse_import(
-        self,
-        ctx: ResultContext,
-        row: list[tuple[ColumnMapping, str]],
-        err_default: dict,
-    ) -> OntologyImport:
-        ctx.log.template = err_default
-        ontology = OntologyImport.model_construct(id=None, iri=None)
-        unprocessable_columns = []
-        for col, val in row:
-            if str_empty(val):
-                continue
-
-            if not col.valid(val):
-                ctx.log.error(
-                    column=col.get_name(),
-                    type="invalid-value",
-                    msg=f"Invalid value '{val}'",
-                )
-                continue
-
-            if col.get_kind() == ColumnMappingKind.ONTOLOGY_ID:
-                ontology.id = col.get_value(val)
-            elif col.get_kind() == ColumnMappingKind.ONTOLOGY_IRI:
-                ontology.iri = col.get_value(val)
-            elif col.get_kind() == ColumnMappingKind.VERSION_IRI:
-                ontology.version_iri = col.get_value(val)
-            elif col.get_kind() == ColumnMappingKind.ROOT_ID and isinstance(
-                col, TermMapping
-            ):
-                ontology.root_id = col.get_value(val)[0].assert_resolved_identifier()
-            elif col.get_kind() == ColumnMappingKind.EXCLUDED_IMPORT_ID and isinstance(
-                col, TermMapping
-            ):
-                ontology.excluding += [
-                    v.assert_resolved_identifier() for v in col.get_value(val)
-                ]
-            elif col.get_kind() == ColumnMappingKind.IMPORTED_ID and isinstance(
-                col, TermMapping
-            ):
-                ontology.imported_terms = [
-                    v.assert_resolved_identifier() for v in col.get_value(val)
-                ]
-            elif (
-                col.get_kind() == ColumnMappingKind.PLAIN
-                and col.get_name().lower() == "intermediates"
-            ):
-                ontology.intermediates = col.get_value(val)
-            elif isinstance(col, PrefixColumnMapping):
-                ontology.prefixes = col.get_value(val)
-            elif col not in unprocessable_columns:
-                ctx.log.warning(
-                    column=col.get_name(),
-                    type="unprocessable-column",
-                    msg=f"The column '{col.get_name()}' could not be processed",
-                )
-                unprocessable_columns.append(col)
-
-        if ontology.id is None:
-            ctx.log.error(type="missing-ontology-id", msg="Import row is missing an ontology ID")
-            ctx.fail()
-
-        OntologyImport.model_validate(ontology)
-
-        return ontology
-
-    @with_result_context_method
     def _parse_relation(
         self,
         ctx: ResultContext,
@@ -434,26 +354,18 @@ class ExcelOntology:
         file: Union[bytes, str, BytesIO],
         schema: Optional[Schema] = None,
     ) -> tuple[()]:
-        if schema is None:
-            schema = DEFAULT_IMPORT_SCHEMA
-
-        data, mapped = ctx.unwrap(self._open_excel(name, file, schema))
-
+        schema = schema or DEFAULT_IMPORT_SCHEMA
+        sheet = read_import_sheet(file, schema, name)
         ctx.log.template = dict(file=name)
 
-        for i, row in enumerate(data):
-            row_idx = i + 2  # +1 for zerobased +1 for header
-            origin = (name, row_idx)
-            parse_result = self._parse_import(
-                [(m, c) for m, c in zip(mapped, row) if m is not None],
-                dict(row=row_idx, origin=origin),
-            )
-            ctx.attempt(parse_result)
-
-            if is_successful(parse_result):
-                ontology: OntologyImport = parse_result.value
-                # ontology.origin = (name, row_idx)
-                self._imports.append(ontology)
+        for column in sheet.columns:
+            if schema.get_mapping(name, column) is None and not schema.is_ignored(column):
+                ctx.log.warning(type="unknown-column", column=column, sheet=name)
+        for row in sheet.invalid:
+            for issue in row.issues:
+                ctx.log.error(type="missing-ontology-id" if issue.field == "id" else "invalid-value",
+                              row=row.row, origin=(name, row.row), msg=f"{issue.field}: {issue.msg}")
+        self._imports += [OntologyImport.model_validate(r.model_dump(exclude={"row"})) for r in sheet.rows]
 
         return ()
 
